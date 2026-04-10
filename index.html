@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Play guitar using your keyboard. A web-based interactive guitar simulator with realistic string synthesis and cinematic visuals.">
+    <title>StringFlow — Web Guitar Simulator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Particle Canvas (behind everything) -->
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- Ambient Background -->
+    <div class="ambient-bg" id="ambient-bg">
+        <div class="ambient-orb orb-1"></div>
+        <div class="ambient-orb orb-2"></div>
+        <div class="ambient-orb orb-3"></div>
+        <div class="ambient-orb orb-4"></div>
+        <div class="grid-overlay"></div>
+    </div>
+
+    <!-- Floating Music Notes -->
+    <div class="floating-notes" id="floating-notes" aria-hidden="true"></div>
+
+    <!-- Header -->
+    <header id="app-header">
+        <div class="header-left">
+            <div class="logo" id="logo">
+                <div class="logo-glow"></div>
+                <svg class="logo-icon" viewBox="0 0 48 48" fill="none">
+                    <circle cx="24" cy="24" r="22" stroke="url(#logoGrad)" stroke-width="2.5" opacity="0.8"/>
+                    <circle cx="24" cy="24" r="16" stroke="url(#logoGrad)" stroke-width="1" opacity="0.3"/>
+                    <path d="M19 32V16l14 8-14 8z" fill="url(#logoGrad)" opacity="0.9"/>
+                    <defs>
+                        <linearGradient id="logoGrad" x1="0" y1="0" x2="48" y2="48">
+                            <stop offset="0%" stop-color="#ff6b2b"/>
+                            <stop offset="50%" stop-color="#ee3f7c"/>
+                            <stop offset="100%" stop-color="#b44aed"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+                <div class="logo-text">
+                    <h1>StringFlow</h1>
+                    <span class="tagline">Virtual Guitar Experience</span>
+                </div>
+            </div>
+        </div>
+        <div class="header-center">
+            <div class="guitar-type-selector" id="guitar-type-selector">
+                <div class="type-selector-track"></div>
+                <button class="type-btn active" data-type="acoustic" id="btn-acoustic">
+                    <span class="type-icon">🎸</span>
+                    <span>Acoustic</span>
+                </button>
+                <button class="type-btn" data-type="electric" id="btn-electric">
+                    <span class="type-icon">⚡</span>
+                    <span>Electric</span>
+                </button>
+                <button class="type-btn" data-type="nylon" id="btn-nylon">
+                    <span class="type-icon">🎵</span>
+                    <span>Nylon</span>
+                </button>
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="control-group" id="volume-control">
+                <div class="control-icon-wrap">
+                    <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    </svg>
+                </div>
+                <div class="slider-wrap">
+                    <input type="range" id="volume-slider" min="0" max="100" value="70">
+                    <div class="slider-fill" id="volume-fill" style="width:70%"></div>
+                </div>
+                <span id="volume-value" class="control-value">70</span>
+            </div>
+            <div class="control-group" id="reverb-control">
+                <div class="control-icon-wrap">
+                    <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
+                        <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
+                    </svg>
+                </div>
+                <div class="slider-wrap">
+                    <input type="range" id="reverb-slider" min="0" max="100" value="40">
+                    <div class="slider-fill" id="reverb-fill" style="width:40%"></div>
+                </div>
+                <span id="reverb-value" class="control-value">40</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main id="main-content">
+        <!-- Hero / Now Playing -->
+        <section class="hero-section" id="hero-section">
+            <div class="note-display-container">
+                <div class="note-ring" id="note-ring">
+                    <svg viewBox="0 0 200 200" class="ring-svg">
+                        <defs>
+                            <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#ff6b2b"/>
+                                <stop offset="50%" stop-color="#ee3f7c"/>
+                                <stop offset="100%" stop-color="#b44aed"/>
+                            </linearGradient>
+                        </defs>
+                        <circle cx="100" cy="100" r="90" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="2"/>
+                        <circle cx="100" cy="100" r="90" fill="none" stroke="url(#ringGrad)" stroke-width="3"
+                            stroke-dasharray="565" stroke-dashoffset="565" stroke-linecap="round"
+                            class="ring-progress" id="ring-progress"/>
+                    </svg>
+                    <div class="note-display" id="note-display">
+                        <span class="note-hint">Press a key<br>to play</span>
+                    </div>
+                </div>
+            </div>
+            <div class="visualizer-stack">
+                <div class="spectrum-container" id="spectrum-container">
+                    <canvas id="spectrum-canvas"></canvas>
+                </div>
+                <div class="waveform-container" id="waveform-container">
+                    <canvas id="waveform-canvas"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Guitar Visualization -->
+        <section class="guitar-section" id="guitar-section">
+            <div class="guitar-wrapper">
+                <!-- Guitar SVG Body -->
+                <div class="guitar-body-visual">
+                    <svg viewBox="0 0 1000 280" class="guitar-svg" id="guitar-svg" preserveAspectRatio="xMidYMid meet">
+                        <defs>
+                            <linearGradient id="neckGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#3d2b1a"/>
+                                <stop offset="50%" stop-color="#2a1c0e"/>
+                                <stop offset="100%" stop-color="#3d2b1a"/>
+                            </linearGradient>
+                            <linearGradient id="fretGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#d4c090"/>
+                                <stop offset="50%" stop-color="#b89858"/>
+                                <stop offset="100%" stop-color="#d4c090"/>
+                            </linearGradient>
+                            <radialGradient id="dotGrad">
+                                <stop offset="0%" stop-color="rgba(255,255,255,0.15)"/>
+                                <stop offset="100%" stop-color="rgba(255,255,255,0.03)"/>
+                            </radialGradient>
+                            <filter id="stringGlow">
+                                <feGaussianBlur stdDeviation="3" result="blur"/>
+                                <feMerge>
+                                    <feMergeNode in="blur"/>
+                                    <feMergeNode in="SourceGraphic"/>
+                                </feMerge>
+                            </filter>
+                            <linearGradient id="bodyGrad" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stop-color="#4a2c17"/>
+                                <stop offset="30%" stop-color="#5c3520"/>
+                                <stop offset="70%" stop-color="#3a2010"/>
+                                <stop offset="100%" stop-color="#2a1508"/>
+                            </linearGradient>
+                            <radialGradient id="soundholeGrad" cx="50%" cy="50%">
+                                <stop offset="0%" stop-color="#0a0604"/>
+                                <stop offset="80%" stop-color="#1a0e08"/>
+                                <stop offset="100%" stop-color="#2a1810"/>
+                            </radialGradient>
+                            <radialGradient id="rosetteGrad" cx="50%" cy="50%">
+                                <stop offset="85%" stop-color="transparent"/>
+                                <stop offset="90%" stop-color="#c4963a"/>
+                                <stop offset="93%" stop-color="#e8c76a"/>
+                                <stop offset="96%" stop-color="#c4963a"/>
+                                <stop offset="100%" stop-color="transparent"/>
+                            </radialGradient>
+                        </defs>
+
+                        <!-- Guitar body (right side) -->
+                        <ellipse cx="870" cy="140" rx="140" ry="138" fill="url(#bodyGrad)" stroke="#1a0e06" stroke-width="2"/>
+                        <ellipse cx="870" cy="140" rx="136" ry="134" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+                        
+                        <!-- Sound hole with rosette -->
+                        <circle cx="830" cy="140" r="48" fill="url(#soundholeGrad)"/>
+                        <circle cx="830" cy="140" r="52" fill="url(#rosetteGrad)" opacity="0.6"/>
+                        <circle cx="830" cy="140" r="48" fill="none" stroke="rgba(200,160,80,0.3)" stroke-width="1"/>
+
+                        <!-- Bridge -->
+                        <rect x="910" y="118" width="8" height="44" rx="3" fill="#1a0e08" stroke="rgba(200,160,80,0.2)" stroke-width="0.5"/>
+
+                        <!-- Neck -->
+                        <rect x="40" y="20" width="720" height="240" rx="8" fill="url(#neckGrad)"/>
+                        <rect x="40" y="20" width="720" height="240" rx="8" fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="1"/>
+
+                        <!-- Nut -->
+                        <rect x="66" y="18" width="8" height="244" rx="3" fill="#f0e6d0" opacity="0.9"/>
+
+                        <!-- Frets -->
+                        <rect x="248" y="20" width="4" height="240" rx="2" fill="url(#fretGrad)" opacity="0.7"/>
+                        <rect x="428" y="20" width="4" height="240" rx="2" fill="url(#fretGrad)" opacity="0.7"/>
+                        <rect x="588" y="20" width="4" height="240" rx="2" fill="url(#fretGrad)" opacity="0.7"/>
+                        <rect x="730" y="20" width="4" height="240" rx="2" fill="url(#fretGrad)" opacity="0.6"/>
+
+                        <!-- Fret dots -->
+                        <circle cx="338" cy="140" r="8" fill="url(#dotGrad)"/>
+                        <circle cx="508" cy="140" r="8" fill="url(#dotGrad)"/>
+                        <circle cx="660" cy="100" r="6" fill="url(#dotGrad)"/>
+                        <circle cx="660" cy="180" r="6" fill="url(#dotGrad)"/>
+
+                        <!-- Headstock -->
+                        <path d="M40 20 Q20 20 10 40 L5 100 Q0 140 5 180 L10 240 Q20 260 40 260 L45 260 L45 20 Z" fill="#1a0e06" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+                        <!-- Tuning pegs -->
+                        <circle cx="18" cy="55" r="7" fill="#8a7a60" stroke="#6a5a40" stroke-width="1.5"/>
+                        <circle cx="18" cy="95" r="7" fill="#8a7a60" stroke="#6a5a40" stroke-width="1.5"/>
+                        <circle cx="18" cy="135" r="7" fill="#8a7a60" stroke="#6a5a40" stroke-width="1.5"/>
+                        <circle cx="18" cy="175" r="7" fill="#8a7a60" stroke="#6a5a40" stroke-width="1.5"/>
+                        <circle cx="18" cy="215" r="7" fill="#8a7a60" stroke="#6a5a40" stroke-width="1.5"/>
+                        <circle cx="18" cy="250" r="7" fill="#8a7a60" stroke="#6a5a40" stroke-width="1.5"/>
+
+                        <!-- Strings -->
+                        <g id="svg-strings">
+                            <line id="svg-string-6" x1="70" y1="55" x2="918" y2="125" stroke="#ef4444" stroke-width="3.5" opacity="0.7" stroke-linecap="round"/>
+                            <line id="svg-string-5" x1="70" y1="95" x2="918" y2="131" stroke="#f97316" stroke-width="3" opacity="0.7" stroke-linecap="round"/>
+                            <line id="svg-string-4" x1="70" y1="135" x2="918" y2="137" stroke="#eab308" stroke-width="2.5" opacity="0.7" stroke-linecap="round"/>
+                            <line id="svg-string-3" x1="70" y1="175" x2="918" y2="143" stroke="#22c55e" stroke-width="2" opacity="0.7" stroke-linecap="round"/>
+                            <line id="svg-string-2" x1="70" y1="215" x2="918" y2="149" stroke="#3b82f6" stroke-width="1.8" opacity="0.7" stroke-linecap="round"/>
+                            <line id="svg-string-1" x1="70" y1="250" x2="918" y2="155" stroke="#a855f7" stroke-width="1.5" opacity="0.7" stroke-linecap="round"/>
+                        </g>
+
+                        <!-- String labels -->
+                        <text x="955" y="128" fill="#ef4444" font-size="12" font-family="JetBrains Mono" opacity="0.6">E2</text>
+                        <text x="955" y="135" fill="#f97316" font-size="12" font-family="JetBrains Mono" opacity="0.6">A2</text>
+                        <text x="955" y="142" fill="#eab308" font-size="12" font-family="JetBrains Mono" opacity="0.6">D3</text>
+                        <text x="955" y="149" fill="#22c55e" font-size="12" font-family="JetBrains Mono" opacity="0.6">G3</text>
+                        <text x="955" y="156" fill="#3b82f6" font-size="12" font-family="JetBrains Mono" opacity="0.6">B3</text>
+                        <text x="955" y="163" fill="#a855f7" font-size="12" font-family="JetBrains Mono" opacity="0.6">E4</text>
+                    </svg>
+
+                    <!-- Pluck ripple overlay -->
+                    <div class="pluck-effects" id="pluck-effects"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Keyboard Map -->
+        <section class="keyboard-section" id="keyboard-section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <span class="title-icon">⌨️</span>
+                    Keyboard Fretboard
+                </h2>
+                <p class="section-subtitle">Each row = fret &bull; Each column = string &bull; Press multiple keys for chords</p>
+            </div>
+            <div class="keyboard-grid" id="keyboard-grid">
+                <!-- String headers -->
+                <div class="grid-header"></div>
+                <div class="grid-header string-label" data-s="6"><span class="string-dot" style="background:#ef4444"></span>6th</div>
+                <div class="grid-header string-label" data-s="5"><span class="string-dot" style="background:#f97316"></span>5th</div>
+                <div class="grid-header string-label" data-s="4"><span class="string-dot" style="background:#eab308"></span>4th</div>
+                <div class="grid-header string-label" data-s="3"><span class="string-dot" style="background:#22c55e"></span>3rd</div>
+                <div class="grid-header string-label" data-s="2"><span class="string-dot" style="background:#3b82f6"></span>2nd</div>
+                <div class="grid-header string-label" data-s="1"><span class="string-dot" style="background:#a855f7"></span>1st</div>
+
+                <!-- Fret 0 (Open) -->
+                <div class="fret-label"><span class="fret-num">0</span>Open</div>
+                <div class="key-cell" data-key="1" data-string="6" data-fret="0" id="key-1"><span class="key-cap">1</span><span class="key-note">E2</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="2" data-string="5" data-fret="0" id="key-2"><span class="key-cap">2</span><span class="key-note">A2</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="3" data-string="4" data-fret="0" id="key-3"><span class="key-cap">3</span><span class="key-note">D3</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="4" data-string="3" data-fret="0" id="key-4"><span class="key-cap">4</span><span class="key-note">G3</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="5" data-string="2" data-fret="0" id="key-5"><span class="key-cap">5</span><span class="key-note">B3</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="6" data-string="1" data-fret="0" id="key-6"><span class="key-cap">6</span><span class="key-note">E4</span><span class="key-glow"></span></div>
+                <!-- Fret 1 -->
+                <div class="fret-label"><span class="fret-num">I</span>Fret 1</div>
+                <div class="key-cell" data-key="q" data-string="6" data-fret="1" id="key-q"><span class="key-cap">Q</span><span class="key-note">F2</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="w" data-string="5" data-fret="1" id="key-w"><span class="key-cap">W</span><span class="key-note">A#2</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="e" data-string="4" data-fret="1" id="key-e"><span class="key-cap">E</span><span class="key-note">D#3</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="r" data-string="3" data-fret="1" id="key-r"><span class="key-cap">R</span><span class="key-note">G#3</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="t" data-string="2" data-fret="1" id="key-t"><span class="key-cap">T</span><span class="key-note">C4</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="y" data-string="1" data-fret="1" id="key-y"><span class="key-cap">Y</span><span class="key-note">F4</span><span class="key-glow"></span></div>
+                <!-- Fret 2 -->
+                <div class="fret-label"><span class="fret-num">II</span>Fret 2</div>
+                <div class="key-cell" data-key="a" data-string="6" data-fret="2" id="key-a"><span class="key-cap">A</span><span class="key-note">F#2</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="s" data-string="5" data-fret="2" id="key-s"><span class="key-cap">S</span><span class="key-note">B2</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="d" data-string="4" data-fret="2" id="key-d"><span class="key-cap">D</span><span class="key-note">E3</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="f" data-string="3" data-fret="2" id="key-f"><span class="key-cap">F</span><span class="key-note">A3</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="g" data-string="2" data-fret="2" id="key-g"><span class="key-cap">G</span><span class="key-note">C#4</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="h" data-string="1" data-fret="2" id="key-h"><span class="key-cap">H</span><span class="key-note">F#4</span><span class="key-glow"></span></div>
+                <!-- Fret 3 -->
+                <div class="fret-label"><span class="fret-num">III</span>Fret 3</div>
+                <div class="key-cell" data-key="z" data-string="6" data-fret="3" id="key-z"><span class="key-cap">Z</span><span class="key-note">G2</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="x" data-string="5" data-fret="3" id="key-x"><span class="key-cap">X</span><span class="key-note">C3</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="c" data-string="4" data-fret="3" id="key-c"><span class="key-cap">C</span><span class="key-note">F3</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="v" data-string="3" data-fret="3" id="key-v"><span class="key-cap">V</span><span class="key-note">A#3</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="b" data-string="2" data-fret="3" id="key-b"><span class="key-cap">B</span><span class="key-note">D4</span><span class="key-glow"></span></div>
+                <div class="key-cell" data-key="n" data-string="1" data-fret="3" id="key-n"><span class="key-cap">N</span><span class="key-note">G4</span><span class="key-glow"></span></div>
+            </div>
+        </section>
+
+        <!-- Chord Bar -->
+        <section class="chord-section" id="chord-section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <span class="title-icon">🎶</span>
+                    Quick Chords
+                </h2>
+                <p class="section-subtitle">Press <kbd>Space</kbd> to strum all open &bull; <kbd>Shift</kbd>+key for chord shortcuts</p>
+            </div>
+            <div class="chord-bar" id="chord-bar">
+                <button class="chord-btn" data-chord="Am" id="chord-Am">
+                    <div class="chord-inner">
+                        <span class="chord-name">Am</span>
+                        <span class="chord-type">minor</span>
+                    </div>
+                    <span class="chord-shortcut">Shift+A</span>
+                </button>
+                <button class="chord-btn" data-chord="C" id="chord-C">
+                    <div class="chord-inner">
+                        <span class="chord-name">C</span>
+                        <span class="chord-type">major</span>
+                    </div>
+                    <span class="chord-shortcut">Shift+C</span>
+                </button>
+                <button class="chord-btn" data-chord="D" id="chord-D">
+                    <div class="chord-inner">
+                        <span class="chord-name">D</span>
+                        <span class="chord-type">major</span>
+                    </div>
+                    <span class="chord-shortcut">Shift+D</span>
+                </button>
+                <button class="chord-btn" data-chord="Em" id="chord-Em">
+                    <div class="chord-inner">
+                        <span class="chord-name">Em</span>
+                        <span class="chord-type">minor</span>
+                    </div>
+                    <span class="chord-shortcut">Shift+E</span>
+                </button>
+                <button class="chord-btn" data-chord="G" id="chord-G">
+                    <div class="chord-inner">
+                        <span class="chord-name">G</span>
+                        <span class="chord-type">major</span>
+                    </div>
+                    <span class="chord-shortcut">Shift+G</span>
+                </button>
+                <button class="chord-btn" data-chord="F" id="chord-F">
+                    <div class="chord-inner">
+                        <span class="chord-name">F</span>
+                        <span class="chord-type">major</span>
+                    </div>
+                    <span class="chord-shortcut">Shift+F</span>
+                </button>
+                <button class="chord-btn" data-chord="E" id="chord-E">
+                    <div class="chord-inner">
+                        <span class="chord-name">E</span>
+                        <span class="chord-type">major</span>
+                    </div>
+                    <span class="chord-shortcut">Shift+Q</span>
+                </button>
+                <button class="chord-btn" data-chord="A" id="chord-A">
+                    <div class="chord-inner">
+                        <span class="chord-name">A</span>
+                        <span class="chord-type">major</span>
+                    </div>
+                    <span class="chord-shortcut">Shift+S</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer id="app-footer">
+        <div class="footer-content">
+            <span class="footer-brand">StringFlow</span>
+            <span class="footer-sep">&bull;</span>
+            <span>Built with <span class="heart">♥</span> & Web Audio API</span>
+            <span class="footer-sep">&bull;</span>
+            <span class="footer-hint">Press keys to play &bull; <kbd>Space</kbd> strum</span>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
